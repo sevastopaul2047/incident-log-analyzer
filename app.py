@@ -32,7 +32,9 @@ Respond in clear paragraphs. Avoid jargon where possible.
 # Initialize LLM
 llm = ChatOpenAI(
     temperature=0.2,
-    model="gpt-4o-mini"
+    model=os.getenv("OPENROUTER_MODEL"),
+    base_url="https://openrouter.ai/api/v1",
+    api_key=os.getenv("OPENROUTER_API_KEY")
 )
 
 
@@ -63,7 +65,7 @@ def analyze_logs(log_text: str):
 @app.get("/", response_class=HTMLResponse)
 async def root():
     """Serve the main HTML page"""
-    with open("index.html", "r") as f:
+    with open("index.html", "r", encoding="utf-8") as f:
         return f.read()
 
 
@@ -99,11 +101,14 @@ async def analyze_log_file(file: UploadFile = File(...)):
 
 @app.get("/health")
 async def health_check():
-    """Health check endpoint"""
-    api_key_set = bool(os.getenv("OPENAI_API_KEY"))
     return {
         "status": "healthy",
-        "openai_api_key_configured": api_key_set
+        "openrouter_api_key_configured": bool(
+            os.getenv("OPENROUTER_API_KEY")
+        ),
+        "openrouter_model_configured": bool(
+            os.getenv("OPENROUTER_MODEL")
+        )
     }
 
 
