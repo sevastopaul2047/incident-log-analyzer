@@ -57,7 +57,16 @@ Set `OPENROUTER_API_KEY` locally and optionally set `OPENROUTER_MODEL` to `openr
 
 The old per-chunk LangChain loop could send raw text repeatedly and lacked these controls. Both AI routes now share one direct HTTPX completion request to control routing, retries and response metadata. Only catalog GET retries once on 502–504. HTTP timeouts are 8 seconds for metadata and 45 seconds for completion per network operation. `diagnosis.py` prefers [native JSON schema](https://openrouter.ai/docs/guides/features/structured-outputs), otherwise JSON object mode or a schema in the system prompt. Pydantic validates every result. Incomplete responses and invalid citations are rejected. Valid references do not establish factual support.
 
-The evidence target is 3,000–6,000 estimated tokens for substantial incidents. Small incidents need no padding. Defaults for `DIAGNOSIS_EVIDENCE_TOKENS`, `DIAGNOSIS_INPUT_TOKENS` and `DIAGNOSIS_OUTPUT_TOKENS` are 6000, 8000 and 2000. The offline estimate charges one token per three ASCII bytes and one per non-ASCII byte, plus 64 for framing on the complete serialized request. Selection shrinks by whole records when necessary. Output is capped by the advertised maximum when present and one third of context. Input reserves output plus at least 10% of context or 256 tokens. A routed model's actual limits can differ. Estimates can be wrong and generation can exhaust the cap.
+The evidence target is 3,000–6,000 estimated tokens for substantial incidents. Small incidents need no padding. Defaults for `DIAGNOSIS_EVIDENCE_TOKENS`, `DIAGNOSIS_INPUT_TOKENS` and `DIAGNOSIS_OUTPUT_TOKENS` are 6000, 8000 and 4096. The offline estimate charges one token per three ASCII bytes and one per non-ASCII byte, plus 64 for framing on the complete serialized request. Selection shrinks by whole records when necessary. Output is capped by the advertised maximum when present and one third of context. Input reserves output plus at least 10% of context or 256 tokens. A routed model's actual limits can differ. Estimates can be wrong and generation can exhaust the cap.
+
+For repeatable synthetic evaluations, set these PowerShell variables before starting FastAPI with your existing credential.
+
+```powershell
+$env:OPENROUTER_MODEL = 'meta/muse-ember-1.1:free'
+$env:DIAGNOSIS_OUTPUT_TOKENS = '4096'
+```
+
+[Muse Ember 1.1](https://openrouter.ai/meta/muse-ember-1.1:free) advertised zero prompt and completion prices, strict schema generation support, 1,048,576 context tokens and a top-provider output limit of 524,288 at verification. The client requests [low reasoning effort](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens) only when both `reasoning` and `reasoning_effort` are listed. Reasoning can consume completion budget before the visible JSON is complete. Low effort is a preference, not a token guarantee. The router default remains available.
 
 `privacy.py` masks common credential, connection, contact and ID patterns before clipping messages to 384 characters and labels to 64 or fewer. Only selected fields leave the application. Raw line fields, filenames, request IDs and trace ID fields are excluded. Free text can still contain private information. Heuristics cannot guarantee complete redaction. Review logs before opting in. Original local API results remain sensitive. The system prompt treats the entire user message as untrusted data. Injection resistance is imperfect. No tools are supplied and no recommendation is executed.
 
@@ -79,7 +88,9 @@ The synthetic fixtures cover database connection failure, cascading failures, me
 
 Phase 2A verification passed 20 offline tests including the six Phase 1 tests. A fresh Uvicorn process returned HTTP 200 for health and OpenAPI. The four fixtures in database, cascade, memory, healthy order yielded four shared-ID links and one heuristic link. All seven events fit (903 estimated evidence tokens, 1,933 estimated input tokens). The 10,003-event test selected four representatives, grouping 9,999 duplicates in 370 estimated evidence tokens under a 900-token budget.
 
-One synthetic live request through openrouter/free returned nvidia/nemotron-3.5-super-vl:free with 1,133 reported prompt tokens and 2,000 completion tokens. The backend rejected the incomplete response. The successful structured response tests use mocks. Live diagnosis quality remains unverified.
+The initial openrouter/free request returned nvidia/nemotron-3.5-super-vl:free with 1,133 prompt and 2,000 completion tokens. It reached the configured cap without a normal stop. Its exact finish reason and reasoning usage were unavailable.
+
+Follow-up verification passed 22 offline tests. Two synthetic Muse Ember requests returned valid JSON and stopped normally. The first omitted investigation steps. After explicit guidance, the second supplied specific checks and separated the worker failure from the plausible database → orders → gateway chain. It used 1,530 prompt and 1,503 completion tokens (667 reasoning), with 7.528 seconds spent on the completion request. Verify timing against the timeline. One generated propagation statement incorrectly placed both database failures before the orders error, which actually occurred between them. Valid IDs alone cannot establish correct chronology.
 
 ## Acknowledgements and license
 

@@ -130,6 +130,23 @@ class Provider(unittest.TestCase):
     def call(self, report=REPORT):
         return router.diagnose(report, self.transport)
 
+    def test_reasoning_and_default_completion_budget(self):
+        del os.environ['DIAGNOSIS_OUTPUT_TOKENS']
+        self.model['top_provider']['max_completion_tokens'] = 8192
+        self.model['supported_parameters'].extend(['reasoning', 'reasoning_effort'])
+        result = self.call()
+        self.assertEqual(result['evidence']['output_limit'], 4096)
+        self.assertEqual(self.posts[0]['max_tokens'], 4096)
+        self.assertEqual(self.posts[0]['reasoning'], {'effort': 'low'})
+        self.assertTrue(self.posts[0]['response_format']['json_schema']['strict'])
+
+    def test_reasoning_without_effort_support_respects_override(self):
+        self.model['top_provider']['max_completion_tokens'] = None
+        self.model['supported_parameters'].append('reasoning')
+        self.call()
+        self.assertNotIn('reasoning', self.posts[0])
+        self.assertEqual(self.posts[0]['max_tokens'], 2000)
+
     def test_native_api(self):
         with patch('incident.routes.diagnose', side_effect=self.call):
             result = TestClient(app).post('/diagnose', files=UPLOAD).json()

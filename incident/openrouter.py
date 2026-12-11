@@ -97,7 +97,7 @@ def setting(key, default):
 
 def prepare(report, model, capabilities):
     params, context, maximum = capabilities
-    output = min(setting('DIAGNOSIS_OUTPUT_TOKENS', 2000), maximum or context, context // 3)
+    output = min(setting('DIAGNOSIS_OUTPUT_TOKENS', 4096), maximum or context, context // 3)
     limit = min(setting('DIAGNOSIS_INPUT_TOKENS', 8000), context - output - max(256, context // 10))
     body = template(model, params, output)
     budget = min(setting('DIAGNOSIS_EVIDENCE_TOKENS', 6000), limit - estimate(body) - 64)
