@@ -1,0 +1,4 @@
+[
+  {"timestamp":"2025-03-01T15:30:01+05:30","level":"ERROR","service":"orders","message":"Database unavailable","trace_id":"abc123"},
+  {"timestamp":"2025-03-01T10:00:03Z","level":"WARN","service":"gateway","message":"Orders unavailable","request_id":"req-1"}
+]

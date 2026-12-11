@@ -6,11 +6,13 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_openai import ChatOpenAI
 from dotenv import load_dotenv
 import os
+from incident.routes import router as incident_router
 
 # Load environment variables from .env file
 load_dotenv()
 
 app = FastAPI(title="Log Analyzer Agent")
+app.include_router(incident_router)
 
 # Log analysis prompt template
 log_analysis_prompt_text = """
@@ -30,12 +32,13 @@ Respond in clear paragraphs. Avoid jargon where possible.
 """
 
 # Initialize LLM
-llm = ChatOpenAI(
-    temperature=0.2,
-    model=os.getenv("OPENROUTER_MODEL"),
-    base_url="https://openrouter.ai/api/v1",
-    api_key=os.getenv("OPENROUTER_API_KEY")
-)
+def get_llm():
+    return ChatOpenAI(
+        temperature=0.2,
+        model=os.getenv("OPENROUTER_MODEL"),
+        base_url="https://openrouter.ai/api/v1",
+        api_key=os.getenv("OPENROUTER_API_KEY")
+    )
 
 
 def split_logs(log_text: str):
@@ -49,6 +52,7 @@ def split_logs(log_text: str):
 
 def analyze_logs(log_text: str):
     """Analyze logs by splitting and processing each chunk"""
+    llm = get_llm()
     chunks = split_logs(log_text)
     combined_analysis = []
 

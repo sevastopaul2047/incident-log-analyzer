@@ -1,211 +1,50 @@
-# Log Analyzer Agent
+﻿# LogAnalyzer: multi-service incident investigation
 
-An AI-powered log analysis tool built with LangChain and OpenAI that automatically identifies errors, explains root causes, and suggests fixes for your application logs.
+A FastAPI modular monolith that parses uploaded logs into structured events, a timeline, service and severity statistics, and repeated error patterns. The existing single-file OpenRouter analysis remains available separately; deterministic investigation does not use an LLM or require an API key.
 
-## Features
+## Setup and run
 
-- 📤 **Simple Upload Interface** - Drag and drop or select log files
-- 🤖 **AI-Powered Analysis** - Uses GPT-4o-mini to understand log context
-- 🔍 **Root Cause Detection** - Identifies the most likely causes of failures
-- 💡 **Actionable Insights** - Get practical next steps to fix issues
-- 🎯 **Pattern Recognition** - Spots repeated issues and suspicious patterns
+Python 3.10 or later is required. From the repository root on Windows PowerShell:
 
-## Architecture
-
-The application consists of:
-- **Backend**: FastAPI server with LangChain for LLM orchestration
-- **Frontend**: Clean HTML/JavaScript UI for file uploads
-- **LLM**: OpenAI GPT-4o-mini for log analysis
-
-## Setup
-
-### Prerequisites
-
-- Python 3.8 or higher
-- OpenAI API key
-
-### Installation
-
-1. Clone the repository or navigate to the project directory:
-
-```bash
-cd loganalyzer
-```
-
-2. Create a virtual environment:
-
-```bash
-python -m venv venv
-
-# On Windows
-venv\Scripts\activate
-
-# On Linux/Mac
-source venv/bin/activate
-```
-
-3. Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-4. Create a `.env` file and add your OpenAI API key:
-
-```bash
-# On Linux/Mac
-cp .env.example .env
-
-# On Windows
-copy .env.example .env
-```
-
-Then edit the `.env` file and replace `sk-proj-...` with your actual OpenAI API key:
-
-```
-OPENAI_API_KEY=sk-proj-your_actual_key_here
-```
-
-Get your API key from: https://platform.openai.com/api-keys
-
-## Running the Application
-
-Start the server:
-
-```bash
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
 python app.py
 ```
 
-Or use uvicorn directly:
+Open http://localhost:8000 for the inherited single-file interface, or http://localhost:8000/docs for the API. Alternatively run `uvicorn app:app --host 0.0.0.0 --port 8000`. To use the existing AI analysis only, create a local `.env` containing `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`. That route can incur provider charges. Never commit credentials. No key is needed for `/investigate` or `/health`.
 
-```bash
-uvicorn app:app --reload --host 0.0.0.0 --port 8000
+## API
+
+`POST /investigate` accepts multipart form data with one or more files under the repeated field name `files`. For example:
+
+```powershell
+curl.exe -X POST http://localhost:8000/investigate -F "files=@tests/fixtures/database.txt" -F "files=@tests/fixtures/cascade.json"
 ```
 
-The application will be available at: **http://localhost:8000**
+Accepted extensions are `.txt`, `.log`, and `.json`, case-insensitively. Files must be nonempty UTF-8, at most 5 MiB each, 20 MiB total and 20 files per request. Invalid uploads return HTTP 400 with an `error` field. Results contain `events` in source order, `timeline`, `statistics` (including `by_severity`, `by_service`, error count, proportion and errors by service), and `repeated_errors` with counts and event IDs. Event IDs identify records within a response, not across uploads. File names are preserved as basenames. Original event text and 1-based starting line numbers are included; files are not saved by the application.
 
-## Usage
+`POST /analyze` retains the original form field `file` and response `{ "analysis": "..." }` for the existing `.txt` UI and OpenRouter integration. `GET /health` reports configuration presence without exposing credentials.
 
-1. Open your browser and navigate to `http://localhost:8000`
-2. Click "Choose Log File" and select a `.txt` log file
-3. Click "Analyze Logs"
-4. Wait for the AI to process your logs (usually 10-30 seconds)
-5. Review the analysis results with identified errors, root causes, and suggested fixes
+## Parsing and limitations
 
-## Testing
+Recognized plain text begins with an ISO-style date and time followed by a severity, an optional `[service]` or `service:` label, and a message. JSON objects, JSON arrays of records, and JSON Lines support common timestamp, severity, message, service, request ID and trace ID field names, including selected OpenTelemetry-style fields. This is a useful subset, not a complete OpenTelemetry, syslog, or arbitrary JSON implementation. Unsupported or malformed lines are retained with `unrecognized_format`; unknown fields remain available in `original_text`. Multiline plain-text stack traces are separate entries. Empty lines are skipped. Missing and invalid timestamps are flagged; offset-free timestamps are flagged `timezone_ambiguous` and never assumed to be UTC. The timeline places valid offset-aware timestamps first in UTC order, then all other events in input order; their relative chronology is unknown. Missing services remain null. Numeric timestamps and nested vendor-specific schemas are not interpreted.
 
-A sample log file is included in `sample_log.txt`. You can use this to test the application:
+`ERROR` and `FATAL` (including normalized `CRITICAL`) count as errors. Repetition is a heuristic: messages are lowercased, whitespace collapsed, and standalone numbers and UUIDs replaced; patterns appearing more than once are reported. It may group unrelated messages or miss related ones. `UNKNOWN` in statistics is a display bucket for missing severity or service.
 
-1. Start the server
-2. Upload `sample_log.txt`
-3. Review the analysis
+The design was informed by the [OpenTelemetry logs data model](https://opentelemetry.io/docs/specs/otel/logs/data-model/) and [RFC 5424](https://www.rfc-editor.org/rfc/rfc5424.html); it does not claim full compliance with either.
 
-## API Endpoints
+## Tests and expected outcomes
 
-### `GET /`
-Returns the main HTML interface
-
-### `POST /analyze`
-Analyzes an uploaded log file
-
-**Request:**
-- Method: POST
-- Content-Type: multipart/form-data
-- Body: file (text/plain)
-
-**Response:**
-```json
-{
-  "analysis": "Detailed analysis of the logs..."
-}
+```powershell
+python -m unittest discover -s tests -v
 ```
 
-### `GET /health`
-Health check endpoint
+The synthetic fixtures cover database connection failure, cascading failures, memory exhaustion, and healthy operation. Combined, they produce seven events: three ERROR, one FATAL, one WARN, and two INFO; four errors overall; and one repeated database connection pattern with two occurrences. Tests use a mock for the legacy LLM call and do not contact paid services.
 
-**Response:**
-```json
-{
-  "status": "healthy",
-  "openai_api_key_configured": true
-}
-```
+## Acknowledgements and license
 
-## How It Works
+This project builds on [manishmshiva/loganalyzer](https://github.com/manishmshiva/loganalyzer) and Manish Shivanandhan's [LogAnalyzer tutorial](https://www.freecodecamp.org/news/how-to-build-and-deploy-a-loganalyzer-agent-using-langchain/). The inherited application, frontend, sample, dependencies, and LLM workflow originate from that repository; the OpenRouter adaptation was already present in the local prototype. The `incident` modules, deterministic investigation API, synthetic fixtures and tests are capstone extensions.
 
-1. **File Upload**: User uploads a `.txt` log file through the web interface
-2. **Text Splitting**: Large logs are split into chunks (2000 characters with 200 character overlap)
-3. **LLM Analysis**: Each chunk is analyzed by GPT-4o-mini using a specialized prompt
-4. **Results Aggregation**: Individual analyses are combined into a comprehensive report
-5. **Display**: Results are shown in the web interface
-
-## Customization
-
-### Adjusting Chunk Size
-
-Edit the `split_logs()` function in `app.py`:
-
-```python
-splitter = RecursiveCharacterTextSplitter(
-    chunk_size=2000,  # Adjust this value
-    chunk_overlap=200  # Adjust overlap
-)
-```
-
-### Changing the AI Model
-
-Edit the `llm` initialization in `app.py`:
-
-```python
-llm = ChatOpenAI(
-    temperature=0.2,
-    model_name="gpt-4o"  # or "gpt-3.5-turbo"
-)
-```
-
-### Modifying the Analysis Prompt
-
-Edit the `log_analysis_prompt` template in `app.py` to customize what the AI looks for.
-
-## Extending the Application
-
-Potential enhancements:
-
-- **Vector Search**: Use embeddings for very large log files
-- **Historical Analysis**: Store and compare past incidents
-- **Log Type Detection**: Adapt prompts for different log formats (nginx, apache, etc.)
-- **Real-time Streaming**: Analyze logs as they're generated
-- **Multi-file Support**: Analyze multiple log files together
-- **Export Results**: Download analysis as PDF or JSON
-
-## Troubleshooting
-
-### "OpenAI API key not configured"
-Make sure you've set the `OPENAI_API_KEY` environment variable before starting the server.
-
-### "Module not found" errors
-Ensure you've activated the virtual environment and installed all requirements:
-```bash
-pip install -r requirements.txt
-```
-
-### Analysis takes too long
-For very large log files, consider:
-- Reducing chunk_size
-- Using a faster model (gpt-3.5-turbo)
-- Pre-filtering logs to only include ERROR/WARN lines
-
-## Security Notes
-
-- Never commit your OpenAI API key to version control
-- In production, use environment variables or secret management services
-- Consider rate limiting the `/analyze` endpoint
-- Validate and sanitize uploaded files
-
-## License
-
-MIT License - feel free to use this for personal or commercial projects.
-
-## Contributing
-
-Contributions are welcome! Feel free to submit issues or pull requests.
+The upstream README declares MIT, but the upstream checkout and visible repository do not include a separate license file or copyright notice. No copyright holder or year has been invented. The full MIT permission and warranty text is included in [LICENSE](LICENSE); original notices are retained. Attribution is not a substitute for a missing copyright notice.
