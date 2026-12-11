@@ -1,7 +1,11 @@
 import json
+import math
 import re
 
+from .ingestion import IngestionError
 from .normalization import normalize_severity, normalize_timestamp
+
+MAX_EVENTS = 50000
 
 STAMP = r'\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?'
 TEXT = re.compile(r'^\[?(?P<timestamp>' + STAMP + r')\]?\s+(?:\[?(?P<severity>TRACE|DEBUG|INFO|WARN(?:ING)?|ERROR|ERR|FATAL|CRIT(?:ICAL)?)\]?\s+)(?:(?:\[(?P<bracket_service>[^\]]+)\]|(?P<service>[\w.-]+)(?=\s*[:|-]))\s*[:|-]?\s*)?(?P<message>.*)$', re.I)
@@ -44,7 +48,18 @@ def parse_record(raw, filename, line, index, obj=None):
             limitations.append('unrecognized_format')
         ids = {k.lower().replace('-', '_').replace('requestid', 'request_id').replace('traceid', 'trace_id'): v for k, v in IDS.findall(raw)}
         request_id, trace_id = ids.get('request_id'), ids.get('trace_id')
+    if not isinstance(service, str) or not service.strip():
+        service = None
+    request_id, trace_id = [
+        str(value).strip() if type(value) in (str, int) else None
+        for value in (request_id, trace_id)
+    ]
+    if isinstance(timestamp, (dict, list)) or isinstance(timestamp, float) and not math.isfinite(timestamp):
+        timestamp = str(timestamp)
     normalized, status = normalize_timestamp(timestamp)
+    for field in (timestamp, severity, service, message, request_id, trace_id):
+        if isinstance(field, str) and re.search(r'[\ud800-\udfff]', field):
+            raise IngestionError('Invalid Unicode in JSON log')
     if status != 'normalized':
         limitations.append('timestamp_' + status)
     if service is None:
@@ -55,7 +70,13 @@ def parse_record(raw, filename, line, index, obj=None):
             'request_id': request_id, 'trace_id': trace_id, 'limitations': limitations}
 
 
-def parse_file(filename, content, index):
+def parse_file(filename, content, index, remaining=MAX_EVENTS):
+    records = []
+
+    def check_room():
+        if len(records) >= remaining:
+            raise IngestionError(f'Upload exceeds {MAX_EVENTS} events')
+
     # JSON arrays and pretty-printed objects retain each record's exact source slice and start line.
     stripped = content.lstrip()
     if stripped.startswith('['):
@@ -65,7 +86,8 @@ def parse_file(filename, content, index):
                 raise ValueError('not an array')
             decoder = json.JSONDecoder()
             pos = len(content) - len(stripped) + 1
-            records = []
+            line = 1
+            previous = 0
             while True:
                 while pos < len(content) and content[pos].isspace(): pos += 1
                 if pos < len(content) and content[pos] == ']':
@@ -73,7 +95,10 @@ def parse_file(filename, content, index):
                     return records
                 start = pos
                 obj, pos = decoder.raw_decode(content, pos)
-                event = parse_record(content[start:pos], filename, content.count('\n', 0, start) + 1, index, obj)
+                line += content.count('\n', previous, start)
+                previous = start
+                check_room()
+                event = parse_record(content[start:pos], filename, line, index, obj)
                 event['event_id'] += f':{start}'
                 records.append(event)
                 while pos < len(content) and content[pos].isspace(): pos += 1
@@ -81,15 +106,20 @@ def parse_file(filename, content, index):
                     pos += 1
                     continue
                 if pos >= len(content) or content[pos] != ']': raise ValueError('invalid array')
-        except (ValueError, json.JSONDecodeError):
+        except IngestionError:
+            raise
+        except ValueError:
             pass
     if stripped.startswith('{'):
         try:
             obj = json.loads(content)
             if isinstance(obj, dict):
+                check_room()
                 start = len(content) - len(stripped)
                 return [parse_record(content[start:].rstrip(), filename, content.count('\n', 0, start) + 1, index, obj)]
-        except (ValueError, json.JSONDecodeError):
+        except IngestionError:
+            raise
+        except ValueError:
             pass
     records = []
     for number, raw in enumerate(content.splitlines(), 1):
@@ -98,5 +128,6 @@ def parse_file(filename, content, index):
             obj = json.loads(raw)
         except ValueError:
             obj = None
+        check_room()
         records.append(parse_record(raw, filename, number, index, obj))
     return records
