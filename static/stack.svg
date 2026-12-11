@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 464">
+<defs>
+<pattern id="grid" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r=".9" fill="#96aaa9"/></pattern>
+<radialGradient id="fade"><stop offset="60%" stop-color="white"/><stop offset="100%" stop-color="black"/></radialGradient>
+<mask id="mask"><ellipse cx="280" cy="230" rx="360" ry="308" fill="url(#fade)"/></mask>
+<linearGradient id="paper" x2=".8" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#e2f0ed"/></linearGradient>
+<filter id="blur" x="-40%" y="-50%" width="180%" height="220%"><feGaussianBlur stdDeviation="13"/></filter>
+<g id="sheet" stroke-linejoin="round">
+<rect y="23" x="8" width="292" height="156" rx="14" fill="#194644" opacity=".14" filter="url(#blur)"/>
+<rect y="7" width="302" height="156" rx="13" fill="#c2ded9" stroke="#397b78" stroke-width="1.4"/>
+<rect width="302" height="156" rx="13" fill="url(#paper)" stroke="#397b78" stroke-width="1.55"/>
+<path stroke="#aecdc9" d="M0 46H302"/>
+<g fill="#6a9994"><circle cx="248" cy="23" r="3"/><circle cx="260" cy="23" r="3"/><circle cx="272" cy="23" r="3"/></g>
+<g stroke="#9ebeba" stroke-width="5" stroke-linecap="round"><path d="M23 67h42m15 0h104m12 0h35M23 113h42m15 0h55m13 0h121M23 135h42m15 0h120m12 0h27"/></g>
+<path d="M22 90h258" stroke="#ffddd3" stroke-width="16" stroke-linecap="round"/>
+<path d="M23 90h42m15 0h80m14 0h34" stroke="#ce6153" stroke-width="5" stroke-linecap="round"/>
+</g>
+</defs>
+<rect width="560" height="464" fill="url(#grid)" opacity=".6" mask="url(#mask)"/>
+<g stroke="#739e9a" fill="none"><path d="M27 132h12m-6-6v12m436-58h12m-6-6v12M66 367h12m-6-6v12m409-3h12m-6-6v12"/><path stroke-dasharray="4 5" d="M44 103v211M190 30v210M492 150v210M346 223v209"/></g>
+<g transform="matrix(1 .39 -.94 .49 190 240)">
+<use href="#sheet"/>
+<g transform="translate(19 11)" stroke="#276c68" stroke-width="2" fill="none" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="10" ry="4"/><path d="M2 5v14a10 4 0 0 0 20 0V5M2 12a10 4 0 0 0 20 0"/></g>
+<text x="55" y="30" font-family="Arial,sans-serif" font-size="19" font-weight="bold" fill="#254e4d">Database</text>
+</g>
+<g transform="translate(368 386.7)"><ellipse rx="20" ry="11" fill="#ea7963" opacity=".22"/><ellipse rx="14" ry="8" stroke="#cf5648" fill="#fff3ee" stroke-width="1.4"/><ellipse rx="7" ry="4.5" fill="#da5948"/></g><g transform="matrix(1 .39 -.94 .49 190 135)">
+<use href="#sheet"/>
+<g transform="translate(19 11)" stroke="#276c68" stroke-width="2" fill="none" stroke-linejoin="round"><path d="M1 6 12 1l11 5v12l-11 5-11-5zM1 6l11 5 11-5M12 11v12M7 4l11 5"/></g>
+<text x="55" y="30" font-family="Arial,sans-serif" font-size="19" font-weight="bold" fill="#254e4d">Orders</text>
+</g>
+<g transform="translate(368 281.7)"><ellipse rx="20" ry="11" fill="#ea7963" opacity=".22"/><ellipse rx="14" ry="8" stroke="#cf5648" fill="#fff3ee" stroke-width="1.4"/><ellipse rx="7" ry="4.5" fill="#da5948"/></g><g transform="matrix(1 .39 -.94 .49 190 30)">
+<use href="#sheet"/>
+<g transform="translate(19 11)" stroke="#276c68" stroke-width="2" fill="none" stroke-linejoin="round"><rect x="1" y="2" width="23" height="8" rx="2"/><rect x="1" y="14" width="23" height="8" rx="2"/><path d="M5 6h3m-3 12h3"/></g>
+<text x="55" y="30" font-family="Arial,sans-serif" font-size="19" font-weight="bold" fill="#254e4d">Gateway</text>
+</g>
+<g transform="translate(368 176.7)"><ellipse rx="20" ry="11" fill="#ea7963" opacity=".22"/><ellipse rx="14" ry="8" stroke="#cf5648" fill="#fff3ee" stroke-width="1.4"/><ellipse rx="7" ry="4.5" fill="#da5948"/></g>
+<path d="M368 383V177" stroke="#cd5546" stroke-dasharray="5 4" stroke-width="2.4"/>
+<path d="M385 176h42l45-44h65" fill="none" stroke="#c15346" stroke-width="1.4"/><circle cx="537" cy="132" r="3" fill="#c15346"/>
+<text x="463" y="121" font-family="monospace" font-size="13" fill="#a43d32">trace_id</text></svg>

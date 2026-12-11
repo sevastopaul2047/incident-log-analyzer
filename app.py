@@ -1,9 +1,11 @@
 import asyncio
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from incident.ingestion import IngestionError, ingest
 from incident.openrouter import diagnose
@@ -12,6 +14,21 @@ from incident.routes import analyze, router as incident_router
 load_dotenv()
 app = FastAPI(title="Log Analyzer Agent")
 app.include_router(incident_router)
+ROOT = Path(__file__).resolve().parent
+app.mount('/static', StaticFiles(directory=ROOT / 'static'), name='static')
+SAMPLES = {'database.txt', 'cascade.json', 'memory.txt', 'healthy.txt'}
+
+
+@app.get('/samples/{name}', response_class=FileResponse)
+async def sample(name: str):
+    if name not in SAMPLES:
+        raise HTTPException(status_code=404)
+    return FileResponse(ROOT / 'tests' / 'fixtures' / name, media_type='text/plain')
+
+
+@app.get('/license', include_in_schema=False)
+async def license_text():
+    return FileResponse(ROOT / 'LICENSE', media_type='text/plain')
 
 
 def analyze_logs(log_text: str):
@@ -32,7 +49,7 @@ def analyze_logs(log_text: str):
 @app.get("/", response_class=HTMLResponse)
 async def root():
     """Serve the main HTML page"""
-    with open("index.html", "r", encoding="utf-8") as f:
+    with (ROOT / "index.html").open(encoding="utf-8") as f:
         return f.read()
 
 

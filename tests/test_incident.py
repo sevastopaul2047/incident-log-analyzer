@@ -17,6 +17,15 @@ FIXTURES = Path(__file__).parent / 'fixtures'
 
 
 class IncidentTests(unittest.TestCase):
+    def test_workspace_sample_allowlist(self):
+        client = TestClient(app)
+        for name in ('database.txt', 'cascade.json', 'memory.txt', 'healthy.txt'):
+            response = client.get('/samples/' + name)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.content, (FIXTURES / name).read_bytes())
+        for name in ('test_incident.py', 'unknown.txt', '..%5Ctest_incident.py'):
+            self.assertEqual(client.get('/samples/' + name).status_code, 404)
+
     def test_synthetic_incident_api(self):
         names = ['database.txt', 'cascade.json', 'memory.txt', 'healthy.txt']
         files = [('files', (name, (FIXTURES / name).read_bytes(), 'text/plain')) for name in names]

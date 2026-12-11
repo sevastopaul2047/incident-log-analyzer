@@ -13,7 +13,17 @@ python -m pip install -r requirements-dev.txt
 python app.py
 ```
 
-Open http://localhost:8000 for the inherited single-file interface or http://localhost:8000/docs for the API. No key is needed for `/investigate` or `/health`. The legacy Analyze button sends selected evidence to OpenRouter.
+Open http://localhost:8000 for the investigation workspace or http://localhost:8000/docs for the API. No key is needed for the workspace, `/investigate` or `/health`. The original `/analyze` API remains available separately.
+
+## Interactive workspace
+
+Choose a sample or add UTF-8 files, adjust the window and press **Analyze Logs**. The six examples combine four synthetic fixtures. The new `GET /samples/{name}` endpoint serves only `database.txt`, `cascade.json`, `memory.txt` and `healthy.txt`. All examples run through the normal investigation pipeline.
+
+Select chart bars, groups or relationship pairs to narrow the explorer. Open an event ID for original text and metadata. The explorer renders 20 rows per page. The diagram shows up to eight connected services at a time. Use the relationship selector for the complete returned list. The time chart uses millisecond bins and excludes uncertain times.
+
+**Generate AI Diagnosis** explicitly resends the same files in order to FastAPI. Only selected redacted evidence goes to OpenRouter. A reset or change of inputs clears the local results and cancels pending browser requests. It cannot retract evidence already transmitted.
+
+FastAPI serves `index.html` and the `static/` directory. The interface uses native JavaScript modules, CSS charts and SVG. [DM Sans](https://github.com/google/fonts/tree/main/ofl/dmsans) is served locally under the [SIL Open Font License](static/OFL.txt) with system font fallbacks. No JavaScript build or external frontend service is required.
 
 ## API
 
@@ -27,7 +37,7 @@ Accepted extensions are `.txt`, `.log`, and `.json`, case-insensitively. Files m
 
 `POST /analyze` retains the original form field `file` and response `{ "analysis": "..." }` for the existing `.txt` UI and OpenRouter integration. `GET /health` reports configuration presence without exposing credentials.
 
-## Phase 2A API for the dashboard
+## Workspace API
 
 Keep the original files in the browser and send repeated multipart `files` fields in the **same order** to each endpoint. Both accept the same optional integer query parameter `window` (seconds, 1–3600, default 30). The server recomputes analysis from the upload. It stores no incident session and accepts no client-supplied prompt, model, event IDs or analysis as evidence. IDs use the zero-based upload index and starting line, plus a character offset for array elements. Invalidate old results if the files or order change. Requests are capped at 50,000 events. Invalid uploads return 400. Missing fields and invalid query parameters return 422.
 
